@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const students = require("../data/studentsData.js");
 
-                  //  Get data
+                
 router.get("/", (req, res) => {
     res.status(200).json(students)
 });
@@ -26,7 +26,7 @@ router.get("/:id", (req, res) => {
         data:student
     })
 })
-                      //Create new data
+                      
 router.post("/", (req, res) => {
     const { name, course } = req.body;
 
@@ -34,17 +34,14 @@ router.post("/", (req, res) => {
         return res.status(400).json({ message: "Name and course are required" });
     }
 
-    let newId = 1;
-    if (students.length > 0) {
-        newId = students[students.length - 1].id + 1;
-    }
+    const newId = students.reduce((maxId, student) => Math.max(maxId, student.id), 0) + 1;
 
     const newStudent = { id: newId, name: name, course: course };
     students.push(newStudent);
 
     res.status(201).json(newStudent);
 });
-                           //Update data
+                
 router.put("/:id", (req, res) => {
     const id = Number(req.params.id);
     if (isNaN(id)) {
@@ -57,17 +54,27 @@ router.put("/:id", (req, res) => {
             message: "Student Not Found"
         })
     }
-    const { name, course } = req.body;
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return res.status(400).json({ message: "Request body must be a JSON object" });
+    }
 
-    if (!name && !course) {
+    const hasName = Object.prototype.hasOwnProperty.call(body, "name");
+    const hasCourse = Object.prototype.hasOwnProperty.call(body, "course");
+    if (!hasName && !hasCourse) {
         return res.status(400).json({ message: "Send name or course to update" });
     }
-    if (name) {
-        student.name = name;
-    }
-    if (course) {
-        student.course = course;
 
+    if ((hasName && (typeof body.name !== "string" || !body.name.trim())) ||
+        (hasCourse && (typeof body.course !== "string" || !body.course.trim()))) {
+        return res.status(400).json({ message: "Name and course must be non-empty strings" });
+    }
+
+    if (hasName) {
+        student.name = body.name;
+    }
+    if (hasCourse) {
+        student.course = body.course;
     }
     res.status(200).json(student);
 });
@@ -81,7 +88,8 @@ router.delete("/:id", (req, res) => {
     const index = students.findIndex((s) => s.id === id);
 
     if (index === -1) {
-        return res.status(404).json({success:false,
+        return res.status(404).json({
+            success:false,
             message: "Student not found" 
         });
     }
